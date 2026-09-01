@@ -9,9 +9,11 @@
 ---
 
 ## 📌 Project Overview
+
 This project is a real-world AWS implementation that demonstrates how multiple cloud services work together to build a production-grade application. Users fill out a form with their professional details, receive a downloadable ATS-friendly CV, and can instantly compare it against any job description to get a match score and improvement suggestions.
 
 **The project covers:**
+
 - Networking (VPC, Subnets, Security Groups, Internet Gateway, Route Tables)
 - Compute (EC2, Lambda)
 - Load Balancing (Application Load Balancer)
@@ -39,32 +41,26 @@ ats-cv-generator/
 
 ---
 
-
-
 ## 🏗️ Architecture
 
-![Architecture Diagram](images/ATSArchDesign.png)
-
-
-
+![Architecture Diagram](images/daigram.png)
 
 ### AWS Services Used
 
-| Service | Role |
-|---|---|
-| **VPC** | Isolated private network for all resources |
-| **Subnets (x2)** | Public subnets across 2 Availability Zones |
-| **Internet Gateway** | Enables internet access for the VPC |
-| **Route Table** | Routes traffic from subnets to the internet |
-| **Security Groups** | Firewall rules — EC2 only accepts traffic from ALB |
-| **EC2 (x2 t2.micro)** | Hosts the Flask web application |
-| **Application Load Balancer** | Distributes traffic across both EC2 instances |
-| **S3** | Stores generated CV text files |
-| **DynamoDB** | Stores CV data for the analyzer Lambda |
-| **Lambda (x2)** | Serverless functions for CV generation and JD analysis |
-| **API Gateway** | HTTP interface that connects Flask to Lambda |
-| **IAM Role** | Grants Lambda permissions for S3 and DynamoDB |
-
+| Service                       | Role                                                   |
+| ----------------------------- | ------------------------------------------------------ |
+| **VPC**                       | Isolated private network for all resources             |
+| **Subnets (x2)**              | Public subnets across 2 Availability Zones             |
+| **Internet Gateway**          | Enables internet access for the VPC                    |
+| **Route Table**               | Routes traffic from subnets to the internet            |
+| **Security Groups**           | Firewall rules — EC2 only accepts traffic from ALB     |
+| **EC2 (x2 t2.micro)**         | Hosts the Flask web application                        |
+| **Application Load Balancer** | Distributes traffic across both EC2 instances          |
+| **S3**                        | Stores generated CV text files                         |
+| **DynamoDB**                  | Stores CV data for the analyzer Lambda                 |
+| **Lambda (x2)**               | Serverless functions for CV generation and JD analysis |
+| **API Gateway**               | HTTP interface that connects Flask to Lambda           |
+| **IAM Role**                  | Grants Lambda permissions for S3 and DynamoDB          |
 
 ## 🚀 Features
 
@@ -73,9 +69,6 @@ ats-cv-generator/
 - **High Availability** — Two EC2 instances in two Availability Zones behind a Load Balancer
 - **Serverless Backend** — Lambda functions scale automatically with zero server management
 - **100% Free Tier** — Runs within AWS Free Tier limits for personal/learning use
-
-
-
 
 ## 🛠️ Deployment Guide
 
@@ -99,12 +92,13 @@ ats-cv-generator/
 
 Go to **VPC** → **Subnets** → **Create subnet** → select `ats-cv-vpc`
 
-| Name | AZ | CIDR |
-|---|---|---|
+| Name                  | AZ             | CIDR          |
+| --------------------- | -------------- | ------------- |
 | `ats-public-subnet-1` | us-east-1**a** | `10.0.1.0/24` |
 | `ats-public-subnet-2` | us-east-1**b** | `10.0.2.0/24` |
 
 After creation, enable **Auto-assign public IPv4** on both subnets:
+
 - Select subnet → **Actions** → **Edit subnet settings** → enable → **Save**
 
 ---
@@ -131,16 +125,16 @@ After creation, enable **Auto-assign public IPv4** on both subnets:
 
 **ALB Security Group (`ats-alb-sg`)**
 
-| Direction | Type | Port | Source |
-|---|---|---|---|
-| Inbound | HTTP | 80 | `0.0.0.0/0` |
+| Direction | Type | Port | Source      |
+| --------- | ---- | ---- | ----------- |
+| Inbound   | HTTP | 80   | `0.0.0.0/0` |
 
 **EC2 Security Group (`ats-ec2-sg`)**
 
-| Direction | Type | Port | Source |
-|---|---|---|---|
-| Inbound | HTTP | 80 | `ats-alb-sg` |
-| Inbound | SSH | 22 | My IP |
+| Direction | Type | Port | Source       |
+| --------- | ---- | ---- | ------------ |
+| Inbound   | HTTP | 80   | `ats-alb-sg` |
+| Inbound   | SSH  | 22   | My IP        |
 
 ---
 
@@ -148,12 +142,12 @@ After creation, enable **Auto-assign public IPv4** on both subnets:
 
 Launch two **t2.micro Amazon Linux 2023** instances:
 
-| Setting | Instance 1 | Instance 2 |
-|---|---|---|
-| Name | `ats-ec2-1` | `ats-ec2-2` |
-| Subnet | `ats-public-subnet-1` | `ats-public-subnet-2` |
-| Security Group | `ats-ec2-sg` | `ats-ec2-sg` |
-| Key Pair | `ats-keypair` | `ats-keypair` |
+| Setting        | Instance 1            | Instance 2            |
+| -------------- | --------------------- | --------------------- |
+| Name           | `ats-ec2-1`           | `ats-ec2-2`           |
+| Subnet         | `ats-public-subnet-1` | `ats-public-subnet-2` |
+| Security Group | `ats-ec2-sg`          | `ats-ec2-sg`          |
+| Key Pair       | `ats-keypair`         | `ats-keypair`         |
 
 Add this **User Data** to both instances (under Advanced details):
 
@@ -170,12 +164,14 @@ mkdir -p /home/ec2-user/ats-app/templates
 ### Step 8 — Create Target Group & Load Balancer
 
 **Target Group:**
+
 1. **EC2** → **Target Groups** → **Create target group**
 2. Type: Instances | Name: `ats-target-group` | Protocol: HTTP | Port: 80 | VPC: `ats-cv-vpc`
 3. Health check path: `/health`
 4. Register both EC2 instances as targets
 
 **Application Load Balancer:**
+
 1. **EC2** → **Load Balancers** → **Create load balancer** → **Application Load Balancer**
 2. Name: `ats-alb` | Scheme: Internet-facing | VPC: `ats-cv-vpc`
 3. Select both public subnets | Security group: `ats-alb-sg`
@@ -209,28 +205,28 @@ mkdir -p /home/ec2-user/ats-app/templates
 
 ```json
 {
-    "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Effect": "Allow",
-            "Action": [
-                "logs:CreateLogGroup",
-                "logs:CreateLogStream",
-                "logs:PutLogEvents"
-            ],
-            "Resource": "*"
-        },
-        {
-            "Effect": "Allow",
-            "Action": ["s3:PutObject", "s3:GetObject"],
-            "Resource": "arn:aws:s3:::ats-cv-storage-*/*"
-        },
-        {
-            "Effect": "Allow",
-            "Action": ["dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:UpdateItem"],
-            "Resource": "arn:aws:dynamodb:*:*:table/ats-cv-records"
-        }
-    ]
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:GetObject"],
+      "Resource": "arn:aws:s3:::ats-cv-storage-*/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:UpdateItem"],
+      "Resource": "arn:aws:dynamodb:*:*:table/ats-cv-records"
+    }
+  ]
 }
 ```
 
@@ -457,18 +453,21 @@ def _response(code, body):
 2. Name: `ats-cv-api` | Endpoint type: Regional
 
 **Create `/generate` endpoint:**
+
 - **Actions** → **Create Resource** → name: `generate`
 - Select `/generate` → **Actions** → **Create Method** → `POST`
 - Integration: Lambda Function | Enable proxy integration | Function: `ats-cv-generator`
 - **Actions** → **Enable CORS**
 
 **Create `/analyze` endpoint:**
+
 - Select `/` → **Actions** → **Create Resource** → name: `analyze`
 - Select `/analyze` → **Actions** → **Create Method** → `POST`
 - Integration: Lambda Function | Enable proxy integration | Function: `ats-jd-analyzer`
 - **Actions** → **Enable CORS**
 
 **Deploy:**
+
 - **Actions** → **Deploy API** → Stage: `prod`
 - Copy the **Invoke URL** — you'll need it next
 
@@ -477,6 +476,7 @@ def _response(code, body):
 ### Step 15 — Deploy Flask App to EC2
 
 Connect to each EC2 instance via **EC2 Instance Connect** (no terminal needed — runs in the browser):
+
 - **EC2** → **Instances** → select instance → **Connect** → **EC2 Instance Connect** → **Connect**
 
 Run these commands on **both instances** (replace the API Gateway URL):
@@ -549,7 +549,6 @@ sudo systemctl start ats-app
 sudo systemctl status ats-app
 ```
 
-
 ---
 
 ### Step 16 — Verify & Test
@@ -559,7 +558,5 @@ sudo systemctl status ats-app
 3. Open the ALB **DNS name** in your browser
 4. Fill in the form and generate a CV
 5. Paste a job description and check the match score
-
-
 
 ---
