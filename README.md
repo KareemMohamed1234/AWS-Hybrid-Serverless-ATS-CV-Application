@@ -43,7 +43,8 @@ ats-cv-generator/
 
 ## 🏗️ Architecture
 
-![Architecture Diagram](images/daigram.png)
+![Architecture Diagram](images/diagram.png)
+(images/diagram2.png)
 
 ### AWS Services Used
 
