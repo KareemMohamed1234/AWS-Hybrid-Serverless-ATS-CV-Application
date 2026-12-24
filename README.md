@@ -1,6 +1,6 @@
-# 🎯 ATS CV Generator — Serverless AWS Project
+# 🎯 ATS CV Generator — Hybrid-Serverless AWS Project
 
-> A fully serverless, cloud-native application that generates ATS-optimized CVs and analyzes their compatibility with job descriptions — built entirely on AWS Free Tier.
+> A Hybrid server and serverless, cloud-native application that generates ATS-optimized CVs and analyzes their compatibility with job descriptions — built entirely on AWS Free Tier.
 
 ![AWS](https://img.shields.io/badge/AWS-Free%20Tier-FF9900?style=flat&logo=amazonaws&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)
@@ -44,7 +44,7 @@ ats-cv-generator/
 ## 🏗️ Architecture
 
 ![Architecture Diagram](images/diagram.png)
-(images/diagram2.png)
+![Architecture2 Diagram](images/diagram2.png)
 
 ### AWS Services Used
 
