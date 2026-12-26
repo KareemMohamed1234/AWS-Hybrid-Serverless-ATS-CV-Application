@@ -54,8 +54,8 @@
 
 ## 🏗️ Architecture
 
-![Architecture Diagram 1](images/diagram.png)
-![Architecture Diagram 2](images/diagram2.png)
+![Architecture Diagram 1](images/diagram2.png)
+![Architecture Diagram 2](images/diagram.png)
 
 ---
 
@@ -261,6 +261,7 @@ AWS-Hybrid-Serverless-ATS-CV-Application/
 ### Step 6 — Create IAM Policy & Role
 
 1. Open **IAM → Policies → Create policy → JSON tab** and paste:
+
    ```json
    {
      "Version": "2012-10-17",
@@ -302,6 +303,7 @@ AWS-Hybrid-Serverless-ATS-CV-Application/
    ```
 
    - Name the policy `ats-lambda-policy` → **Create policy**.
+
 2. Open **IAM → Roles → Create role**:
    - **Trusted entity:** AWS service → **Lambda**
    - Attach `ats-lambda-policy`
@@ -382,3 +384,69 @@ AWS-Hybrid-Serverless-ATS-CV-Application/
 |      API Gateway       |            Resources             |           Methods            |           CORS           |              API Deploy              |
 | :--------------------: | :------------------------------: | :--------------------------: | :----------------------: | :----------------------------------: |
 | ![API](images/api.PNG) | ![Resource](images/resource.PNG) | ![Method](images/Method.PNG) | ![CORS](images/Cors.PNG) | ![API Deploy](images/api-deploy.PNG) |
+
+---
+
+## 🧪 Testing
+
+1. **Test Authentication (Amazon Cognito):**
+   - Open your ALB DNS URL (`http://<YOUR-ALB-DNS>/`) — you should be redirected to `/login`.
+   - Go to **Sign Up**, enter your **Full Name**, **Phone Number** (format `+2010xxxxxxxx`), **Email**, and a strong **Password**.
+   - Enter the verification code received via email in the **Verify** tab.
+   - Sign in via the **Sign In** tab — you should be redirected to `/` with your **Name, Email, and Phone** auto-filled.
+
+2. **Test User Profile (`/profile`):**
+   - Click **Profile** in the top bar.
+   - Update your **Full Name** or **Phone Number** and click **Save Changes**.
+   - Verify the updated values persist after refreshing the page and are reflected in the CV form.
+
+3. **Test CV Generation & Auto-Download (EN & AR):**
+   - Generate an **English** CV and an **Arabic (RTL)** CV.
+   - Confirm that each `.html` CV downloads automatically via the S3 Presigned URL and is saved in **S3** and **DynamoDB (`ats-cvs`)**.
+
+4. **Test Job Description Match Analyzer:**
+   - Use the auto-filled `cv_id` and test all four combinations:
+     - English CV vs English JD
+     - English CV vs Arabic JD
+     - Arabic CV vs English JD
+     - Arabic CV vs Arabic JD
+
+5. **Test API Gateway Security (Cognito Authorizer):**
+   - Try sending a `POST` request directly to `/generate` or `/analyze` **without** an `Authorization: Bearer <IdToken>` header — confirm API Gateway returns **`401 Unauthorized`**.
+
+---
+
+## 💰 Cost Estimate
+
+> Approximate monthly cost for light testing / portfolio usage in `us-east-1` (excluding Free Tier credits):
+
+| Service                                     | Usage Estimate                         | Est. Monthly Cost     |
+| :------------------------------------------ | :------------------------------------- | :-------------------- |
+| **Amazon EC2 (2× `t2.micro` / `t3.micro`)** | 2 instances running 24/7               | ~$15 – $18            |
+| **Application Load Balancer (ALB)**         | 1 ALB, low LCU usage                   | ~$16 – $20            |
+| **Amazon Cognito**                          | Up to 10,000 MAUs (Essentials/Lite)    | **$0.00** (Free Tier) |
+| **Amazon API Gateway**                      | Low REST API calls                     | ~$0.01 – $0.50        |
+| **AWS Lambda**                              | Occasional CV generation & analysis    | **$0.00** (Free Tier) |
+| **Amazon S3 & DynamoDB**                    | On-demand, small HTML files & metadata | < $0.50               |
+| **Amazon Translate & Comprehend**           | Occasional short text requests         | ~$0.10 – $1.00        |
+
+---
+
+## 🧹 Cleanup
+
+To avoid ongoing charges after testing, delete resources in this order:
+
+1. **EC2 & Load Balancer:** Delete the **Application Load Balancer (`ats-alb`)**, **Target Group (`ats-tg`)**, and terminate both EC2 instances (`ats-ec2-1`, `ats-ec2-2`).
+2. **API Gateway & Lambda:** Delete the **`ats-cv-api`** REST API and both Lambda functions (`ats-cv-generator`, `ats-jd-analyzer`).
+3. **Amazon Cognito:** Delete the Cognito User Pool.
+4. **Storage & Database:** Empty and delete the **S3 bucket**, then delete the **`ats-cvs`** DynamoDB table.
+5. **IAM & VPC:** Delete the **`ats-lambda-role`** role and **`ats-lambda-policy`** policy, then detach/delete the **IGW**, **Subnets**, **Route Table**, **Security Groups**, and **`ats-vpc`**.
+
+---
+
+## 🚀 Future Improvements
+
+- **HTTPS / SSL:** Attach an **AWS Certificate Manager (ACM)** certificate to the ALB and redirect HTTP (80) to HTTPS (443).
+- **Custom Domain:** Configure **Amazon Route 53** to point a custom domain to the ALB.
+- **Session Persistence:** Move Flask sessions from cookie-based storage to **Amazon ElastiCache (Redis)** or **DynamoDB** for enhanced multi-instance session management.
+- **CI/CD & IaC:** Automate deployments using **GitHub Actions** and define the infrastructure with **Terraform** or **AWS CloudFormation**.
