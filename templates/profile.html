@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Profile — ATS CV Generator</title>
+  <style>
+    * { box-sizing: border-box; font-family: "Segoe UI", Tahoma, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }
+    .container { max-width: 600px; margin: auto; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      padding: 12px 16px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+    }
+    .topbar a { color: #38bdf8; text-decoration: none; font-weight: 600; font-size: 14px; }
+    .topbar a.logout { color: #f87171; margin-left: 14px; }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 28px;
+    }
+    .avatar {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: #0284c7;
+      color: #fff;
+      font-size: 28px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 12px;
+    }
+    h1 { text-align: center; color: #f8fafc; margin: 0 0 4px; font-size: 22px; }
+    p.sub { text-align: center; color: #94a3b8; margin: 0 0 22px; font-size: 13px; }
+    .badge {
+      display: inline-block;
+      background: #064e3b;
+      color: #6ee7b7;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      margin-left: 6px;
+    }
+    label { display: block; margin-top: 14px; margin-bottom: 6px; font-weight: 600; color: #cbd5e1; font-size: 13px; }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 14px;
+    }
+    input[readonly] { color: #94a3b8; cursor: not-allowed; }
+    button {
+      margin-top: 20px;
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      background: #0284c7;
+      color: #fff;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background: #0369a1; }
+    .msg {
+      margin-top: 14px;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+      background: #0f172a;
+      border: 1px solid #334155;
+    }
+    .err { color: #f87171; }
+    .ok { color: #4ade80; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <a href="/">← Back to ATS CV Generator</a>
+      <div>
+        <a href="/logout" class="logout">Logout</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="avatar">{{ (profile.name or profile.email or 'U')[0]|upper }}</div>
+      <h1>{{ profile.name or "User" }}</h1>
+      <p class="sub">
+        {{ profile.email }}
+        {% if profile.email_verified == "true" %}
+          <span class="badge">Verified</span>
+        {% endif %}
+      </p>
+
+      <form id="profileForm">
+        <label for="name">Full Name</label>
+        <input type="text" id="name" required value="{{ profile.name }}" />
+
+        <label for="email">Email (read-only)</label>
+        <input type="email" id="email" readonly value="{{ profile.email }}" />
+
+        <label for="phone">Phone Number (with country code)</label>
+        <input type="text" id="phone" required value="{{ profile.phone }}" placeholder="+201000000000" />
+
+        <button type="submit">Save Changes</button>
+      </form>
+
+      <div id="msgBox" class="msg"></div>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById("profileForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const box = document.getElementById("msgBox");
+      box.style.display = "none";
+
+      const resp = await fetch("/api/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: document.getElementById("name").value.trim(),
+          phone: document.getElementById("phone").value.trim()
+        })
+      });
+      const data = await resp.json();
+      box.style.display = "block";
+      if (resp.ok) {
+        box.className = "msg ok";
+        box.textContent = data.message;
+      } else {
+        box.className = "msg err";
+        box.textContent = data.error || "Failed to update profile";
+      }
+    });
+  </script>
+</body>
+</html>

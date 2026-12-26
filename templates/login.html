@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login — ATS CV Generator</title>
+  <style>
+    * { box-sizing: border-box; font-family: "Segoe UI", Tahoma, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 28px; width: 100%; max-width: 420px; }
+    h1 { text-align: center; color: #38bdf8; margin: 0 0 6px; font-size: 24px; }
+    p.sub { text-align: center; color: #94a3b8; margin: 0 0 20px; font-size: 13px; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 18px; }
+    .tab { padding: 8px; text-align: center; border-radius: 8px; background: #0f172a; border: 1px solid #334155; color: #cbd5e1; cursor: pointer; font-size: 13px; font-weight: 600; }
+    .tab.active { background: #0284c7; color: #fff; border-color: #0284c7; }
+    label { display: block; margin-top: 12px; margin-bottom: 6px; font-size: 13px; color: #cbd5e1; }
+    input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 14px; }
+    button { margin-top: 18px; width: 100%; padding: 12px; border: none; border-radius: 8px; background: #0284c7; color: #fff; font-size: 15px; font-weight: bold; cursor: pointer; }
+    button:hover { background: #0369a1; }
+    .msg { margin-top: 14px; padding: 10px; border-radius: 8px; font-size: 13px; display: none; background: #0f172a; border: 1px solid #334155; }
+    .err { color: #f87171; }
+    .ok { color: #4ade80; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>ATS CV Generator</h1>
+    <p class="sub">Secured by Amazon Cognito</p>
+
+    <div class="tabs">
+      <div class="tab active" onclick="showTab('login', this)">Sign In</div>
+      <div class="tab" onclick="showTab('signup', this)">Sign Up</div>
+      <div class="tab" onclick="showTab('confirm', this)">Verify</div>
+    </div>
+
+    <!-- Sign In -->
+    <form id="loginForm" class="panel active">
+      <label>Email</label>
+      <input type="email" id="loginEmail" required placeholder="you@example.com" />
+      <label>Password</label>
+      <input type="password" id="loginPass" required placeholder="••••••••" />
+      <button type="submit">Sign In</button>
+    </form>
+
+    <!-- Sign Up -->
+    <form id="signupForm" class="panel">
+      <label>Full Name</label>
+      <input type="text" id="signupName" required placeholder="Karim Mohamed" />
+      <label>Phone Number (with country code)</label>
+      <input type="text" id="signupPhone" required placeholder="+201000000000" />
+      <label>Email</label>
+      <input type="email" id="signupEmail" required placeholder="you@example.com" />
+      <label>Password (min 8 chars, upper, lower, number, symbol)</label>
+      <input type="password" id="signupPass" required placeholder="StrongPass@123" />
+      <button type="submit">Create Account</button>
+    </form>
+
+    <!-- Verify Email -->
+    <form id="confirmForm" class="panel">
+      <label>Email</label>
+      <input type="email" id="confirmEmail" required placeholder="you@example.com" />
+      <label>Verification Code</label>
+      <input type="text" id="confirmCode" required placeholder="123456" />
+      <button type="submit">Verify Email</button>
+    </form>
+
+    <div id="msgBox" class="msg"></div>
+  </div>
+
+  <script>
+    function showTab(name, el) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById(name + 'Form').classList.add('active');
+      document.getElementById('msgBox').style.display = 'none';
+    }
+
+    function showMsg(text, isErr) {
+      const box = document.getElementById('msgBox');
+      box.style.display = 'block';
+      box.className = 'msg ' + (isErr ? 'err' : 'ok');
+      box.textContent = text;
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const resp = await fetch('/api/login', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          email: document.getElementById('loginEmail').value,
+          password: document.getElementById('loginPass').value
+        })
+      });
+      const data = await resp.json();
+      if (resp.ok) window.location.href = '/';
+      else showMsg(data.error || 'Login failed', true);
+    });
+
+    document.getElementById('signupForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const resp = await fetch('/api/signup', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          name: document.getElementById('signupName').value,
+          phone: document.getElementById('signupPhone').value,
+          email: document.getElementById('signupEmail').value,
+          password: document.getElementById('signupPass').value
+        })
+      });
+      const data = await resp.json();
+      if (resp.ok) {
+        document.getElementById('confirmEmail').value = document.getElementById('signupEmail').value;
+        showMsg(data.message, false);
+      } else showMsg(data.error || 'Signup failed', true);
+    });
+
+    document.getElementById('confirmForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const resp = await fetch('/api/confirm', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          email: document.getElementById('confirmEmail').value,
+          code: document.getElementById('confirmCode').value
+        })
+      });
+      const data = await resp.json();
+      if (resp.ok) showMsg(data.message, false);
+      else showMsg(data.error || 'Verification failed', true);
+    });
+  </script>
+</body>
+</html>

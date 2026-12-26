@@ -2,12 +2,13 @@
   <img src="https://img.shields.io/badge/AWS-Hybrid%20Serverless-FF9900?style=for-the-badge&logo=amazonaws&logoColor=white"/>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white"/>
   <img src="https://img.shields.io/badge/Flask-Backend-000000?style=for-the-badge&logo=flask&logoColor=white"/>
+  <img src="https://img.shields.io/badge/Amazon-Cognito-DD344C?style=for-the-badge&logo=amazonaws&logoColor=white"/>
   <img src="https://img.shields.io/badge/Amazon-Comprehend%20%26%20Translate-232F3E?style=for-the-badge&logo=amazonaws&logoColor=white"/>
 </p>
 
 # AWS Hybrid-Serverless ATS CV Application
 
-**AWS Hybrid-Serverless ATS CV Application** is a cloud-native web application built on **AWS** that generates **ATS-friendly CVs** in both **English and Arabic (RTL)** with automatic file downloads, and analyzes CV match scores against job descriptions using **Amazon Comprehend** and **Amazon Translate**. It combines **2x EC2 instances behind an Application Load Balancer (ALB)** inside a custom **VPC** with **Serverless AWS Lambda, API Gateway, DynamoDB, and S3**.
+**AWS Hybrid-Serverless ATS CV Application** is a cloud-native web application built on **AWS** that generates **ATS-friendly CVs** in both **English and Arabic (RTL)** with automatic file downloads, and analyzes CV match scores against job descriptions using **Amazon Comprehend** and **Amazon Translate**. It combines **2x EC2 instances behind an Application Load Balancer (ALB)** inside a custom **VPC**, secured with **Amazon Cognito** (User Pool, Login, Sign Up, Email Verification, and User Profile management), and integrated with **Serverless AWS Lambda, API Gateway (Cognito Authorizer), DynamoDB, and S3**.
 
 ---
 
@@ -26,7 +27,8 @@
   - [Step 5 — Create S3 Bucket & DynamoDB Table](#step-5--create-s3-bucket--dynamodb-table)
   - [Step 6 — Create IAM Policy & Role](#step-6--create-iam-policy--role)
   - [Step 7 — Create Both Lambda Functions](#step-7--create-both-lambda-functions)
-  - [Step 8 — Create & Deploy API Gateway](#step-8--create--deploy-api-gateway)
+  - [Step 8 — Set Up Amazon Cognito User Pool](#step-8--set-up-amazon-cognito-user-pool)
+  - [Step 9 — Create & Deploy API Gateway (with Cognito Authorizer)](#step-9--create--deploy-api-gateway-with-cognito-authorizer)
 - [Testing](#-testing)
 - [Cost Estimate](#-cost-estimate)
 - [Cleanup](#-cleanup)
@@ -38,6 +40,9 @@
 
 ### ✨ Features
 
+- ✅ **User Authentication & Profile Management (Amazon Cognito):** Full Sign Up (with Name, Email, Phone Number), Email Verification, Sign In (`USER_PASSWORD_AUTH` + `SECRET_HASH`), and a dedicated **`/profile`** page to view and update user attributes directly in Cognito
+- ✅ **Auto-Filled CV Form:** Automatically populates the user's Full Name, Email, and Phone Number from their Cognito profile into the CV Generator
+- ✅ **Secured API Endpoints:** **Amazon API Gateway** routes (`POST /generate`, `POST /analyze`) are protected by a **Cognito Authorizer (`ats-cognito-auth`)** validating the user's JWT `IdToken`
 - ✅ **Bilingual CV Generation (EN / AR)** with full **RTL** HTML layout for Arabic and **LTR** layout for English
 - ✅ **Smart Translation Handling:** Preserves technical skills in English for Arabic CVs (with a custom `ARABIC_FIXES` dictionary), and translates all fields including `skills` when generating English CVs from Arabic input
 - ✅ **Automatic File Download** via S3 Presigned URLs with `ResponseContentDisposition: attachment`
@@ -56,18 +61,19 @@
 
 ## ☁️ AWS Services
 
-| Service                             | Role                                                                                        |
-| :---------------------------------- | :------------------------------------------------------------------------------------------ |
-| **Amazon VPC**                      | Custom isolated virtual network with Public Subnets, IGW, Route Tables, and Security Groups |
-| **Amazon EC2 (x2)**                 | Hosts the Flask web application (`backend/app.py` & `templates/index.html`)                 |
-| **Application Load Balancer (ALB)** | Distributes incoming HTTP traffic across both EC2 instances via a Target Group              |
-| **Amazon API Gateway**              | REST API exposing Lambda endpoints with CORS enabled                                        |
-| **AWS Lambda**                      | Serverless compute for `ats-cv-generator` and `ats-jd-analyzer`                             |
-| **Amazon S3**                       | Stores generated `.html` CV files and serves time-limited presigned download URLs           |
-| **Amazon DynamoDB**                 | NoSQL storage for CV metadata, content, and match scores                                    |
-| **Amazon Translate**                | Translates CV sections and job descriptions between English and Arabic                      |
-| **Amazon Comprehend**               | Detects dominant language and extracts key phrases from job descriptions                    |
-| **AWS IAM**                         | Least-privilege execution roles and policies for Lambda functions                           |
+| Service                             | Role                                                                                                                                          |
+| :---------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Amazon VPC**                      | Custom isolated virtual network with Public Subnets, IGW, Route Tables, and Security Groups                                                   |
+| **Amazon EC2 (x2)**                 | Hosts the Flask web application (`backend/app.py`, `templates/index.html`, `templates/login.html`, `templates/profile.html`)                  |
+| **Application Load Balancer (ALB)** | Distributes incoming HTTP traffic across both EC2 instances via a Target Group                                                                |
+| **Amazon Cognito**                  | Handles user registration, email verification, sign-in (`USER_PASSWORD_AUTH`), and profile management (`get_user` / `update_user_attributes`) |
+| **Amazon API Gateway**              | REST API exposing Lambda endpoints with CORS enabled and secured by a Cognito Authorizer (`ats-cognito-auth`)                                 |
+| **AWS Lambda**                      | Serverless compute for `ats-cv-generator` and `ats-jd-analyzer`                                                                               |
+| **Amazon S3**                       | Stores generated `.html` CV files and serves time-limited presigned download URLs                                                             |
+| **Amazon DynamoDB**                 | NoSQL storage for CV metadata, content, and match scores                                                                                      |
+| **Amazon Translate**                | Translates CV sections and job descriptions between English and Arabic                                                                        |
+| **Amazon Comprehend**               | Detects dominant language and extracts key phrases from job descriptions                                                                      |
+| **AWS IAM**                         | Least-privilege execution roles and policies for Lambda functions                                                                             |
 
 ---
 
@@ -77,10 +83,12 @@
 AWS-Hybrid-Serverless-ATS-CV-Application/
 │
 ├── backend/
-│   └── app.py                     # Flask backend running on EC2 instances
+│   └── app.py                     # Flask backend (Cognito Auth, Profile, API Gateway proxy)
 │
 ├── templates/
-│   └── index.html                 # Web UI with auto-download & analyzer integration
+│   ├── login.html                 # Sign In, Sign Up (name/phone/email), and Email Verification UI
+│   ├── index.html                 # Main Web UI with auto-filled profile data, auto-download & analyzer
+│   └── profile.html               # User Profile page (view & update Cognito attributes)
 │
 ├── lambda_generator/
 │   └── ats-cv-generator.py        # Generates HTML CVs (EN/AR), uploads to S3, saves to DynamoDB
@@ -88,7 +96,7 @@ AWS-Hybrid-Serverless-ATS-CV-Application/
 ├── lambda_analyzer/
 │   └── ats-jd-analyzer.py         # Matches CVs against JDs using Comprehend & Translate
 │
-├── images/                        # Architecture diagrams & AWS setup/demo screenshots (39 files)
+├── images/                        # Architecture diagrams & AWS setup/demo screenshots (45 files)
 │
 └── README.md
 ```
@@ -96,6 +104,16 @@ AWS-Hybrid-Serverless-ATS-CV-Application/
 ---
 
 ## 🖼️ Live Demo Screenshots
+
+### Authentication & User Profile (Amazon Cognito)
+
+|            Sign In             |            Sign Up             |      Email Verification      |
+| :----------------------------: | :----------------------------: | :--------------------------: |
+| ![Sign In](images/sign-in.PNG) | ![Sign Up](images/sign-up.PNG) | ![Verify](images/verify.PNG) |
+
+|      Home Page (Auto-Filled)       |          User Profile          |
+| :--------------------------------: | :----------------------------: |
+| ![Home Page](images/home-page.PNG) | ![Profile](images/profile.PNG) |
 
 ### CV Generation (English & Arabic)
 
@@ -175,18 +193,24 @@ AWS-Hybrid-Serverless-ATS-CV-Application/
    - **Instance type:** `t2.micro` or `t3.micro`
    - **Network:** `ats-vpc` with **Auto-assign public IP: Enable**
    - **Security group:** `ats-ec2-sg`
-2. Connect via SSH to **both** instances and set up the Flask application:
+2. Connect via SSH to **both** instances and set up the Flask application (including `boto3` for Amazon Cognito):
    ```bash
    sudo dnf update -y
    sudo dnf install python3 python3-pip -y
    mkdir -p /home/ec2-user/ats-app/templates
    cd /home/ec2-user/ats-app
-   pip3 install flask requests
+   sudo pip3 install boto3 flask requests
    ```
-3. Upload `backend/app.py` to `/home/ec2-user/ats-app/app.py` and `templates/index.html` to `/home/ec2-user/ats-app/templates/index.html`.
-4. After any update to the template or backend, restart the service:
+   > **Note:** Using `sudo pip3 install` ensures `boto3` is available to the `systemd` service (`ats-app.service`).
+3. Upload the files to **both** EC2 instances:
+   - `backend/app.py` → `/home/ec2-user/ats-app/app.py`
+   - `templates/index.html` → `/home/ec2-user/ats-app/templates/index.html`
+   - `templates/login.html` → `/home/ec2-user/ats-app/templates/login.html`
+   - `templates/profile.html` → `/home/ec2-user/ats-app/templates/profile.html`
+4. Restart the service after any updates:
    ```bash
    sudo systemctl restart ats-app
+   sudo systemctl status ats-app
    ```
 
 ---
@@ -196,9 +220,9 @@ AWS-Hybrid-Serverless-ATS-CV-Application/
 1. Open **EC2 → Target Groups → Create target group**:
    - **Target type:** Instances
    - **Name:** `ats-tg`
-   - **Protocol / Port:** `HTTP` / `5000` (or your Flask port)
+   - **Protocol / Port:** `HTTP` / `80` (or `5000` depending on your Flask port)
    - **VPC:** `ats-vpc`
-   - **Health check path:** `/`
+   - **Health check path:** `/health`
    - Register **both** `ats-ec2-1` and `ats-ec2-2` → **Include as pending below** → **Create**
 2. Open **EC2 → Load Balancers → Create Load Balancer → Application Load Balancer**:
    - **Name:** `ats-alb`
@@ -316,20 +340,44 @@ AWS-Hybrid-Serverless-ATS-CV-Application/
 
 ---
 
-### Step 8 — Create & Deploy API Gateway
+### Step 8 — Set Up Amazon Cognito User Pool
+
+1. Open **AWS Console → Amazon Cognito → User Pools → Create user pool**
+2. **Sign-in options:** Select **Email**
+3. **Required attributes:** `email`, `name`, and `phone_number`
+4. **App client configuration:**
+   - Enable **Client secret** (used with HMAC-SHA256 `SECRET_HASH` in `app.py`)
+   - Enable **`ALLOW_USER_PASSWORD_AUTH`** in Authentication flows
+5. Save your **User Pool ID**, **Client ID**, and **Client Secret** in `backend/app.py` (or as environment variables):
+   - `COGNITO_USER_POOL_ID`
+   - `COGNITO_CLIENT_ID`
+   - `COGNITO_CLIENT_SECRET`
+   - `FLASK_SECRET_KEY` (must be **identical** on both `ats-ec2-1` and `ats-ec2-2` so sessions work seamlessly behind the ALB)
+
+|    Amazon Cognito User Pool    |
+| :----------------------------: |
+| ![Cognito](images/Cognito.PNG) |
+
+---
+
+### Step 9 — Create & Deploy API Gateway (with Cognito Authorizer)
 
 1. Open **API Gateway → Create API → REST API → Build**
-   - **API name:** `ats-api` → **Create API**
-2. Create **`POST /generate-cv`**:
-   - **Create Resource:** `generate-cv`
+   - **API name:** `ats-cv-api` → **Create API**
+2. Create **`POST /generate`**:
+   - **Create Resource:** `generate`
    - **Create Method:** `POST` → Integration type: **Lambda Function** → Enable **Use Lambda Proxy integration** → Select **`ats-cv-generator`**
    - Click **Enable CORS**
-3. Create **`POST /analyze-cv`**:
-   - **Create Resource:** `analyze-cv`
+3. Create **`POST /analyze`**:
+   - **Create Resource:** `analyze`
    - **Create Method:** `POST` → Integration type: **Lambda Function** → Enable **Use Lambda Proxy integration** → Select **`ats-jd-analyzer`**
    - Click **Enable CORS**
-4. Click **Deploy API → New Stage (`prod`) → Deploy**
-   - Copy the **Invoke URL** and update your Flask backend (`backend/app.py`) if needed.
+4. **Secure API with Cognito Authorizer:**
+   - Go to **Authorizers → Create authorizer**
+   - **Name:** `ats-cognito-auth` | **Type:** **Cognito** | Select your User Pool | **Token source:** `Authorization`
+   - Open **Method Request** on both `POST /generate` and `POST /analyze` → Set **Authorization** to **`ats-cognito-auth`** (leave Authorization scopes empty) → **Save**
+5. Click **Deploy API → Stage (`prod`) → Deploy**
+   - Copy the **Invoke URL** and set it as `API_GATEWAY_URL` in `backend/app.py`.
 
 |      API Gateway       |            Resources             |           Methods            |           CORS           |              API Deploy              |
 | :--------------------: | :------------------------------: | :--------------------------: | :----------------------: | :----------------------------------: |
