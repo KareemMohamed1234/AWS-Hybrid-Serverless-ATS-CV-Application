@@ -54,8 +54,8 @@
 
 ## 🏗️ Architecture
 
-![Architecture Diagram 1](images/diagram2.png)
-![Architecture Diagram 2](images/diagram.png)
+![Architecture Diagram 1](images/diagram.png)
+![Architecture Diagram 2](images/diagram2.png)
 
 ---
 
